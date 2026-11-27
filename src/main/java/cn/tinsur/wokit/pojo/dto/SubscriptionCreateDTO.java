@@ -12,7 +12,7 @@ import lombok.Data;
 public class SubscriptionCreateDTO {
 
     /**
-     * 1 RSS，2 MerinDocs，3 WordPress
+     * 1 RSS，2 MerinDocs，3 WordPress，4 Halo
      */
     @JsonAlias("sourceType")
     private Integer type;

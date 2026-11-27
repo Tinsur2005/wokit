@@ -333,7 +333,7 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     public Object search(Long id, Long userId, String keyword) {
         SubscriptionSource source = requireSource(id, userId);
         if (source.getSourceType() == null || source.getSourceType() != SubscriptionDetector.TYPE_MERINDOCS) {
-            throw new ServiceException("RSS / WordPress 订阅请直接筛选条目列表");
+            throw new ServiceException("RSS / WordPress / Halo 订阅请直接筛选条目列表");
         }
         if (keyword == null || keyword.trim().isBlank()) {
             return new ArrayList<>();
@@ -495,6 +495,7 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     private String sourceTypeName(Integer type) {
         if (type != null && type == SubscriptionDetector.TYPE_MERINDOCS) return "MerinDocs";
         if (type != null && type == SubscriptionDetector.TYPE_WORDPRESS) return "WordPress";
+        if (type != null && type == SubscriptionDetector.TYPE_HALO) return "Halo";
         return "RSS";
     }
 

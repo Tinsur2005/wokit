@@ -207,6 +207,11 @@ watch(
   color: #374151;
 }
 
+.reader-type.tone-halo {
+  background: #eef6ff;
+  color: #1d4ed8;
+}
+
 .reader-category {
   color: var(--wk-text-3);
   font-size: 11.5px;

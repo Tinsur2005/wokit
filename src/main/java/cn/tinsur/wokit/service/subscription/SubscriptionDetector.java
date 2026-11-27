@@ -8,7 +8,10 @@ import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * 数据源识别：优先识别 MerinDocs 原生协议，否则按 RSS/Atom 处理。
@@ -22,6 +25,7 @@ public class SubscriptionDetector {
     public static final int TYPE_RSS = 1;
     public static final int TYPE_MERINDOCS = 2;
     public static final int TYPE_WORDPRESS = 3;
+    public static final int TYPE_HALO = 4;
 
     @Autowired
     private MerinDocsGateway merinDocsGateway;
@@ -51,8 +55,13 @@ public class SubscriptionDetector {
         if (expectedType != null
                 && expectedType != TYPE_RSS
                 && expectedType != TYPE_MERINDOCS
-                && expectedType != TYPE_WORDPRESS) {
+                && expectedType != TYPE_WORDPRESS
+                && expectedType != TYPE_HALO) {
             throw new ServiceException("不支持的订阅类型");
+        }
+
+        if (expectedType == TYPE_HALO) {
+            return detectHalo(url);
         }
 
         if (expectedType == TYPE_WORDPRESS) {
@@ -111,6 +120,56 @@ public class SubscriptionDetector {
     }
 
     private record RssPreview(RssFetchResult fetchResult, String url) {
+    }
+
+    /**
+     * Halo 默认订阅地址：/feed.xml、/rss.xml；也允许直接填写分类、标签或作者的完整订阅地址。
+     */
+    private SubscriptionPreviewVO detectHalo(String rawUrl) {
+        List<String> candidates = haloFeedCandidates(rawUrl);
+        for (String candidate : candidates) {
+            try {
+                RssFetchResult result = rssGateway.fetch(candidate, null, null);
+                if (result.feed() != null) {
+                    return toPreview(result.feed(), candidate, TYPE_HALO, "Halo");
+                }
+            } catch (Exception ignored) {
+                // 依次尝试下一个 Halo 订阅地址
+            }
+        }
+        throw new ServiceException("Halo 订阅不可用，请先安装并启用 Halo 的 RSS 订阅插件；"
+                + "如果自行修改过订阅源地址，请填写完整正确的订阅地址");
+    }
+
+    private List<String> haloFeedCandidates(String rawUrl) {
+        URI normalized = urlGuard.normalize(rawUrl);
+        String path = normalized.getPath() == null ? "" : normalized.getPath();
+        path = path.replaceAll("/+$", "");
+        String lower = path.toLowerCase(Locale.ROOT);
+        List<String> candidates = new ArrayList<>();
+        if (lower.endsWith(".xml") || lower.contains("/feed/")) {
+            candidates.add(normalized.toString());
+            return candidates;
+        }
+        if (!path.isBlank()) {
+            candidates.add(normalized.toString());
+        }
+        addHaloFeed(candidates, normalized, path, "/feed.xml");
+        addHaloFeed(candidates, normalized, path, "/rss.xml");
+        return candidates;
+    }
+
+    private void addHaloFeed(List<String> candidates, URI base, String basePath, String suffix) {
+        try {
+            String targetPath = (basePath == null ? "" : basePath) + suffix;
+            String url = new URI(base.getScheme(), null, base.getHost(), base.getPort(),
+                    targetPath, null, null).toString();
+            if (!candidates.contains(url)) {
+                candidates.add(url);
+            }
+        } catch (URISyntaxException ignored) {
+            // 忽略无法拼接的候选地址
+        }
     }
 
     /**

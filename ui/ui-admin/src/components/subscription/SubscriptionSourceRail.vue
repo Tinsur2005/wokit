@@ -164,6 +164,11 @@ const brandOf = (source) => sourceBrand(source?.type)
   background: #f8f9fa;
 }
 
+.source-icon.tone-halo {
+  border-color: #cfe6ff;
+  background: #f4f9ff;
+}
+
 .source-main {
   min-width: 0;
   flex: 1;

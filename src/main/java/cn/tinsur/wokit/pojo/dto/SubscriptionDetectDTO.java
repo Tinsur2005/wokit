@@ -14,7 +14,7 @@ public class SubscriptionDetectDTO {
     private String url;
 
     /**
-     * 可选的预期类型：1 RSS，2 MerinDocs，3 WordPress；为空时自动探测
+     * 可选的预期类型：1 RSS，2 MerinDocs，3 WordPress，4 Halo；为空时自动探测
      */
     @JsonAlias("sourceType")
     private Integer type;

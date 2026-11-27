@@ -16,7 +16,7 @@ import {
 import subscriptionApi from '@/api/subscription'
 import merinDocsIcon from '@/assets/subscription/merindocs.png'
 import rssIcon from '@/assets/subscription/rss.png'
-import { SOURCE_WORDPRESS, sourceBrand } from '@/utils/subscriptionBrand'
+import { SOURCE_HALO, SOURCE_WORDPRESS, sourceBrand } from '@/utils/subscriptionBrand'
 import SubscriptionAddDialog from '@/components/subscription/SubscriptionAddDialog.vue'
 import SubscriptionReader from '@/components/subscription/SubscriptionReader.vue'
 import SubscriptionSourceRail from '@/components/subscription/SubscriptionSourceRail.vue'
@@ -44,6 +44,19 @@ const addVisible = ref(false)
 const addType = ref(2)
 const syncing = ref(false)
 const markingAll = ref(false)
+
+const moreSourceOptions = [
+  {
+    type: SOURCE_WORDPRESS,
+    name: 'WordPress',
+    description: '直接填写站点地址订阅文章'
+  },
+  {
+    type: SOURCE_HALO,
+    name: 'Halo',
+    description: '需要先安装 Halo RSS 订阅插件'
+  }
+]
 
 const readerVisible = ref(false)
 const readerItem = ref(null)
@@ -172,6 +185,10 @@ const loadWorkspace = async (selectId = null) => {
 const openAdd = (type = 2) => {
   addType.value = type
   addVisible.value = true
+}
+
+const chooseMoreSource = (type) => {
+  openAdd(Number(type))
 }
 
 const onCreated = async (source) => {
@@ -409,7 +426,7 @@ onMounted(async () => {
     <div class="wk-page-head">
       <div>
         <h1 class="wk-page-title">订阅</h1>
-        <p class="wk-page-desc">把 MerinDocs 文档站、RSS 信息流和 WordPress 站点收进工作台，更新会在这里出现。</p>
+        <p class="wk-page-desc">添加订阅源，把更新集中到工作台。</p>
       </div>
       <div class="wk-page-actions">
         <el-button v-if="canAdd" type="primary" :icon="Plus" @click="openAdd(2)">添加订阅</el-button>
@@ -425,7 +442,7 @@ onMounted(async () => {
       </span>
       <h2>让信息主动来到工作台</h2>
       <p class="empty-desc">
-        订阅自己的 MerinDocs 文档站，接入任意 RSS / Atom 地址，或者添加 WordPress 站点。新增文档、文章更新会集中展示，不用来回切换站点。
+        添加订阅源，把文档和文章更新集中到工作台，不用来回切换站点。
       </p>
       <div v-if="canAdd" class="empty-options">
         <button type="button" class="empty-option is-merin" @click="openAdd(2)">
@@ -445,14 +462,41 @@ onMounted(async () => {
           </span>
           <el-icon class="option-arrow"><ArrowRight /></el-icon>
         </button>
-        <button type="button" class="empty-option empty-more" @click="openAdd(SOURCE_WORDPRESS)">
-          <span class="option-icon more"><el-icon :size="18"><Grid /></el-icon></span>
-          <span class="option-main">
-            <strong>更多订阅源</strong>
-            <small>WordPress 等站点型内容，后续还会继续增加</small>
-          </span>
-          <el-icon class="option-arrow"><ArrowRight /></el-icon>
-        </button>
+        <el-dropdown
+          class="empty-more-wrap"
+          trigger="click"
+          placement="bottom-start"
+          popper-class="empty-more-dropdown"
+          @command="chooseMoreSource"
+        >
+          <button type="button" class="empty-option empty-more">
+            <span class="option-icon more"><el-icon :size="18"><Grid /></el-icon></span>
+            <span class="option-main">
+              <strong>更多订阅源</strong>
+              <small>更多站点型内容，后续还会继续增加</small>
+            </span>
+            <el-icon class="option-arrow"><ArrowRight /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item
+                v-for="source in moreSourceOptions"
+                :key="source.type"
+                :command="source.type"
+              >
+                <span class="more-choice">
+                  <span class="more-choice-icon" :class="{ halo: source.type === SOURCE_HALO }">
+                    <img :src="sourceBrand(source.type).icon" alt="" class="more-choice-img" />
+                  </span>
+                  <span class="more-choice-main">
+                    <strong>{{ source.name }}</strong>
+                    <small>{{ source.description }}</small>
+                  </span>
+                </span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
       <p v-else class="empty-foot">当前账号没有新增订阅的权限，请联系管理员授权。</p>
       <p class="empty-foot">
@@ -814,8 +858,14 @@ onMounted(async () => {
   background: #fff;
 }
 
-.empty-more {
+.empty-more-wrap {
   grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+}
+
+.empty-more {
+  width: 100%;
   padding: 11px 16px;
   border-style: dashed;
   background: #fbfcfd;
@@ -824,6 +874,69 @@ onMounted(async () => {
 .empty-more:hover {
   border-style: solid;
   background: #fff;
+}
+
+.more-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.more-choice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid #e1e5ea;
+  border-radius: 8px;
+  box-sizing: border-box;
+  background: #f8f9fa;
+  flex-shrink: 0;
+}
+
+.more-choice-icon.halo {
+  border-color: #cfe6ff;
+  background: #f4f9ff;
+}
+
+.more-choice-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.more-choice-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.more-choice-main strong {
+  color: var(--wk-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.more-choice-main small {
+  color: var(--wk-text-3);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+:global(.empty-more-dropdown) {
+  width: min(600px, 88vw);
+}
+
+:global(.empty-more-dropdown .el-dropdown-menu__item) {
+  height: auto;
+  padding: 8px 12px;
+  line-height: 1.4;
 }
 
 .option-recommend {
@@ -990,6 +1103,12 @@ onMounted(async () => {
   border-color: #e1e5ea;
   background: #f8f9fa;
   box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+.banner-icon.tone-halo {
+  border-color: #cfe6ff;
+  background: #f4f9ff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.08);
 }
 
 .banner-info {
