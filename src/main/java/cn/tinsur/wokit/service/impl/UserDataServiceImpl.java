@@ -4,6 +4,8 @@ import cn.tinsur.wokit.exception.ServiceException;
 import cn.tinsur.wokit.mapper.MemoMapper;
 import cn.tinsur.wokit.mapper.ProjectCategoryMapper;
 import cn.tinsur.wokit.mapper.ProjectMapper;
+import cn.tinsur.wokit.mapper.SubscriptionItemMapper;
+import cn.tinsur.wokit.mapper.SubscriptionSourceMapper;
 import cn.tinsur.wokit.mapper.TaskCategoryMapper;
 import cn.tinsur.wokit.mapper.TaskMapper;
 import cn.tinsur.wokit.mapper.TimerItemMapper;
@@ -13,6 +15,8 @@ import cn.tinsur.wokit.pojo.dto.UserDataPayload;
 import cn.tinsur.wokit.pojo.entity.Memo;
 import cn.tinsur.wokit.pojo.entity.Project;
 import cn.tinsur.wokit.pojo.entity.ProjectCategory;
+import cn.tinsur.wokit.pojo.entity.SubscriptionItem;
+import cn.tinsur.wokit.pojo.entity.SubscriptionSource;
 import cn.tinsur.wokit.pojo.entity.Task;
 import cn.tinsur.wokit.pojo.entity.TaskCategory;
 import cn.tinsur.wokit.pojo.entity.TimerItem;
@@ -86,6 +90,12 @@ public class UserDataServiceImpl implements IUserDataService {
 
     @Autowired
     private TimerItemMapper timerItemMapper;
+
+    @Autowired
+    private SubscriptionSourceMapper subscriptionSourceMapper;
+
+    @Autowired
+    private SubscriptionItemMapper subscriptionItemMapper;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -186,10 +196,24 @@ public class UserDataServiceImpl implements IUserDataService {
                 new LambdaQueryWrapper<TimerItem>()
                         .eq(TimerItem::getUserId, userId)
                         .orderByAsc(TimerItem::getId)));
+        payload.setSubscriptionSources(subscriptionSourceMapper.selectList(
+                new LambdaQueryWrapper<SubscriptionSource>()
+                        .eq(SubscriptionSource::getUserId, userId)
+                        .orderByAsc(SubscriptionSource::getSortOrder)
+                        .orderByAsc(SubscriptionSource::getId)));
+        payload.setSubscriptionItems(subscriptionItemMapper.selectList(
+                new LambdaQueryWrapper<SubscriptionItem>()
+                        .eq(SubscriptionItem::getUserId, userId)
+                        .orderByAsc(SubscriptionItem::getSourceId)
+                        .orderByAsc(SubscriptionItem::getId)));
         return payload;
     }
 
     private void deleteAll(Long userId) {
+        subscriptionItemMapper.delete(new LambdaQueryWrapper<SubscriptionItem>()
+                .eq(SubscriptionItem::getUserId, userId));
+        subscriptionSourceMapper.delete(new LambdaQueryWrapper<SubscriptionSource>()
+                .eq(SubscriptionSource::getUserId, userId));
         taskMapper.delete(new LambdaQueryWrapper<Task>().eq(Task::getUserId, userId));
         memoMapper.delete(new LambdaQueryWrapper<Memo>().eq(Memo::getUserId, userId));
         workLogMapper.delete(new LambdaQueryWrapper<WorkLog>().eq(WorkLog::getUserId, userId));
@@ -276,6 +300,65 @@ public class UserDataServiceImpl implements IUserDataService {
             timer.setTargetTime(old.getTargetTime());
             timerItemMapper.insert(timer);
         }
+
+        Map<Long, Long> subscriptionSourceIdMap = importSubscriptionSources(
+                safeList(payload.getSubscriptionSources()), userId);
+        for (SubscriptionItem old : safeList(payload.getSubscriptionItems())) {
+            Long sourceId = mapId(subscriptionSourceIdMap, old.getSourceId());
+            if (sourceId == null) {
+                continue;
+            }
+            SubscriptionItem item = new SubscriptionItem();
+            item.setSourceId(sourceId);
+            item.setUserId(userId);
+            item.setItemKey(old.getItemKey());
+            item.setItemHash(old.getItemHash());
+            item.setItemType(old.getItemType());
+            item.setTitle(old.getTitle());
+            item.setLink(old.getLink());
+            item.setSummary(old.getSummary());
+            item.setContentHtml(old.getContentHtml());
+            item.setAuthor(old.getAuthor());
+            item.setCoverUrl(old.getCoverUrl());
+            item.setCategory(old.getCategory());
+            item.setPublishedAt(old.getPublishedAt());
+            item.setSourceUpdatedAt(old.getSourceUpdatedAt());
+            item.setContentHash(old.getContentHash());
+            item.setExtraJson(old.getExtraJson());
+            item.setReadAt(old.getReadAt());
+            item.setHasUpdate(old.getHasUpdate());
+            item.setFirstSeenAt(old.getFirstSeenAt());
+            subscriptionItemMapper.insert(item);
+        }
+    }
+
+    private Map<Long, Long> importSubscriptionSources(List<SubscriptionSource> sources, Long userId) {
+        Map<Long, Long> idMap = new HashMap<>();
+        for (SubscriptionSource old : sources) {
+            SubscriptionSource source = new SubscriptionSource();
+            source.setUserId(userId);
+            source.setSourceType(old.getSourceType());
+            source.setName(old.getName());
+            source.setUrl(old.getUrl());
+            source.setNormalizedUrl(old.getNormalizedUrl());
+            source.setUrlHash(old.getUrlHash());
+            source.setIconUrl(old.getIconUrl());
+            source.setMetaJson(old.getMetaJson());
+            source.setCatalogJson(old.getCatalogJson());
+            source.setEtag(old.getEtag());
+            source.setLastModified(old.getLastModified());
+            source.setSyncStatus(0);
+            source.setLastSyncAt(old.getLastSyncAt());
+            source.setLastSuccessAt(old.getLastSuccessAt());
+            source.setLastError(old.getLastError());
+            source.setSortOrder(old.getSortOrder());
+            source.setEnabled(old.getEnabled() == null ? 1 : old.getEnabled());
+            subscriptionSourceMapper.insert(source);
+            if (old.getId() != null) {
+                idMap.put(old.getId(), source.getId());
+            }
+        }
+        return idMap;
     }
 
     private TaskCategory fallbackTaskCategory() {

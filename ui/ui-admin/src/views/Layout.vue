@@ -51,7 +51,7 @@ const visibleMenus = computed(() =>
 )
 
 const bottomMenus = computed(() =>
-  visibleMenus.value.filter((item) => item.path !== '/projects')
+  visibleMenus.value.filter((item) => item.path !== '/projects' && item.path !== '/subscriptions')
 )
 
 const workbenchLabel = computed(() => workbenchRoot.value?.name || '工作台')

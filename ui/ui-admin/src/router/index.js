@@ -13,6 +13,7 @@ import { useUserInfoStore } from '@/store/userInfo'
 
 const Dashboard = () => import('@/views/Dashboard.vue')
 const Project = () => import('@/views/Project.vue')
+const Subscription = () => import('@/views/Subscription.vue')
 const SettingsLayout = () => import('@/views/settings/SettingsLayout.vue')
 
 const router = createRouter({
@@ -30,6 +31,7 @@ const router = createRouter({
         { path: '/memos', component: Memo, meta: { title: '备忘录' } },
         { path: '/worklogs', component: WorkLog, meta: { title: '工时登记' } },
         { path: '/timers', component: Timer, meta: { title: '计时' } },
+        { path: '/subscriptions', component: Subscription, meta: { title: '订阅' } },
         { path: '/projects', component: Project, meta: { title: '项目管理' } }
       ]
     },

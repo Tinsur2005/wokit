@@ -27,3 +27,13 @@ wokit:
   api:
     access-token-seconds: 3600
     refresh-token-days: 30
+  subscription:
+    # 允许访问 localhost / 内网地址。个人本地部署接本地 MerinDocs 时可开启；
+    # 暴露到公网时建议保持 false，避免服务端被当作 SSRF 跳板。
+    allow-private-network: ${WOKIT_SUBSCRIPTION_ALLOW_PRIVATE:false}
+    connect-timeout-ms: 5000
+    read-timeout-ms: 10000
+    max-response-bytes: 5242880
+    max-redirects: 4
+    sync-interval-ms: 1800000
+    max-items: 200

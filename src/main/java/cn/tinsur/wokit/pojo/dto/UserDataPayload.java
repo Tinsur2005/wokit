@@ -3,6 +3,8 @@ package cn.tinsur.wokit.pojo.dto;
 import cn.tinsur.wokit.pojo.entity.Memo;
 import cn.tinsur.wokit.pojo.entity.Project;
 import cn.tinsur.wokit.pojo.entity.ProjectCategory;
+import cn.tinsur.wokit.pojo.entity.SubscriptionItem;
+import cn.tinsur.wokit.pojo.entity.SubscriptionSource;
 import cn.tinsur.wokit.pojo.entity.Task;
 import cn.tinsur.wokit.pojo.entity.TimerItem;
 import cn.tinsur.wokit.pojo.entity.Weekly;
@@ -31,4 +33,8 @@ public class UserDataPayload {
     private List<Weekly> weeklies = new ArrayList<>();
 
     private List<TimerItem> timers = new ArrayList<>();
+
+    private List<SubscriptionSource> subscriptionSources = new ArrayList<>();
+
+    private List<SubscriptionItem> subscriptionItems = new ArrayList<>();
 }

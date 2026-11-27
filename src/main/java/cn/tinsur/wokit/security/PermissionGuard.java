@@ -22,6 +22,7 @@ public class PermissionGuard {
 
     public static final String API_KEY_MENU = "/settings/api-keys";
     public static final String API_DOC_MENU = "/settings/api-docs";
+    public static final String SUBSCRIPTION_MENU = "/subscriptions";
 
     @Autowired
     private IPermissionService permissionService;
