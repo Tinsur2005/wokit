@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -55,6 +55,10 @@ const detailProject = ref(null)
 const detailTasks = ref([])
 const detailFilter = ref('open')
 const detailLoading = ref(false)
+const detailDrawerSize = ref('520px')
+const syncDetailDrawerSize = () => {
+  detailDrawerSize.value = window.innerWidth <= 768 ? '100%' : '520px'
+}
 
 const statusOptions = [
   { value: 0, label: '规划中', tone: 'planning' },
@@ -484,6 +488,11 @@ const goCreateProjectTask = () => {
 }
 
 onMounted(load)
+onMounted(() => {
+  syncDetailDrawerSize()
+  window.addEventListener('resize', syncDetailDrawerSize)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', syncDetailDrawerSize))
 </script>
 
 <template>
@@ -865,7 +874,7 @@ onMounted(load)
     <el-drawer
       v-model="detailVisible"
       :title="detailProject?.name || '项目详情'"
-      size="520px"
+      :size="detailDrawerSize"
       class="project-detail-drawer"
     >
       <div v-if="detailProject" class="detail-content">
@@ -1270,6 +1279,7 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
 }
 
 .detail-summary {
@@ -1282,6 +1292,7 @@ onMounted(load)
 .detail-summary > div:first-child {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
