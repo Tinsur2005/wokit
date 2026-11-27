@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, TransitionGroup } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, TransitionGroup } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -55,7 +55,46 @@ const stat = ref({
   monthTotal: 0,
   monthCompleted: 0
 })
-const loadingTasks = ref(false)
+const loadingTasks = ref(true)
+const showTaskLoading = ref(false)
+const taskListReady = ref(false)
+let taskLoadingTimer = null
+let taskLoadingShownAt = 0
+let taskLoadSeq = 0
+const TASK_LOADING_MIN_DURATION = 180
+const startTaskLoading = () => {
+  if (!showTaskLoading.value) taskLoadingShownAt = Date.now()
+  loadingTasks.value = true
+  showTaskLoading.value = true
+  if (taskLoadingTimer) {
+    clearTimeout(taskLoadingTimer)
+    taskLoadingTimer = null
+  }
+}
+const stopTaskLoading = () => {
+  const finish = () => {
+    loadingTasks.value = false
+    showTaskLoading.value = false
+    taskLoadingTimer = null
+  }
+  const remaining = TASK_LOADING_MIN_DURATION - (Date.now() - taskLoadingShownAt)
+  if (taskLoadingTimer) clearTimeout(taskLoadingTimer)
+  if (remaining > 0) {
+    taskLoadingTimer = setTimeout(finish, remaining)
+  } else {
+    finish()
+  }
+}
+const taskMoveAnimation = ref(false)
+let taskMoveTimer = null
+const playTaskMoveAnimation = () => {
+  taskMoveAnimation.value = true
+  if (taskMoveTimer) clearTimeout(taskMoveTimer)
+  taskMoveTimer = setTimeout(() => {
+    taskMoveAnimation.value = false
+    taskMoveTimer = null
+  }, 500)
+}
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
@@ -238,15 +277,21 @@ const loadStat = async () => {
   }
 }
 
-const loadTasks = async () => {
-  loadingTasks.value = true
+const loadTasks = async (date = selectedDate.value) => {
+  const requestedDate = date
+  const seq = ++taskLoadSeq
+  startTaskLoading()
   try {
-    const result = await taskApi.listByDate(selectedDate.value)
+    const result = await taskApi.listByDate(requestedDate)
+    if (seq !== taskLoadSeq || requestedDate !== selectedDate.value) return
     if (result.code === 1) {
       tasks.value = result.data || []
     }
   } finally {
-    loadingTasks.value = false
+    if (seq === taskLoadSeq) {
+      taskListReady.value = true
+      stopTaskLoading()
+    }
   }
 }
 
@@ -256,23 +301,30 @@ const refreshAll = async () => {
 
 const selectDay = (cell) => {
   if (cell.date === selectedDate.value) return
-  selectedDate.value = cell.date
+  const targetDate = cell.date
+  tasks.value = []
+  taskListReady.value = false
+  selectedDate.value = targetDate
   if (!cell.inMonth) {
-    viewMonth.value = cell.date.slice(0, 7)
+    viewMonth.value = targetDate.slice(0, 7)
     loadCalendar()
   }
-  loadTasks()
+  loadTasks(targetDate)
 }
 
 const shiftMonth = (delta) => {
   const [year, month] = viewMonth.value.split('-').map(Number)
   const next = new Date(year, month - 1 + delta, 1)
+  tasks.value = []
+  taskListReady.value = false
   viewMonth.value = `${next.getFullYear()}-${pad(next.getMonth() + 1)}`
   selectedDate.value = viewMonth.value === todayStr.slice(0, 7) ? todayStr : `${viewMonth.value}-01`
   refreshAll()
 }
 
 const goToday = () => {
+  tasks.value = []
+  taskListReady.value = false
   viewMonth.value = todayStr.slice(0, 7)
   selectedDate.value = todayStr
   refreshAll()
@@ -361,6 +413,10 @@ const submitTask = async () => {
       ElMessage.success(result.msg)
       dialogVisible.value = false
       const targetDate = payload.deadline.slice(0, 10)
+      if (targetDate !== selectedDate.value) {
+        tasks.value = []
+        taskListReady.value = false
+      }
       selectedDate.value = targetDate
       viewMonth.value = targetDate.slice(0, 7)
       await refreshAll()
@@ -375,6 +431,7 @@ const submitTask = async () => {
 const applyTaskStatus = async (task, status, showMessage = true) => {
   const result = await taskApi.changeStatus(task.id, status)
   if (result.code === 1) {
+    if (status === 3 && !isDone(task)) playTaskMoveAnimation()
     task.status = status
     if (showMessage) ElMessage.success(result.msg)
     await Promise.all([loadCalendar(), loadStat()])
@@ -434,6 +491,7 @@ const submitWeeklyWithCompletion = async (payload) => {
     }
     pendingCompleteTask.value = null
     weeklyDialogVisible.value = false
+    playTaskMoveAnimation()
     task.status = 3
     await Promise.all([loadCalendar(), loadStat()])
     ElMessage.success('任务已完成，周报已添加')
@@ -492,12 +550,17 @@ const isOverdue = (task) => {
 }
 
 onMounted(async () => {
+  startTaskLoading()
   await Promise.all([projectStore.load(), taskCategoryStore.load()])
   await refreshAll()
   const queryProjectId = Number(route.query.projectId || 0)
   if (queryProjectId && route.query.create === '1') {
     openCreate({ taskKind: 1, projectId: queryProjectId })
   }
+})
+onBeforeUnmount(() => {
+  if (taskMoveTimer) clearTimeout(taskMoveTimer)
+  if (taskLoadingTimer) clearTimeout(taskLoadingTimer)
 })
 </script>
 
@@ -630,8 +693,18 @@ onMounted(async () => {
           </button>
         </div>
 
-        <div class="task-list" v-loading="loadingTasks">
-          <TransitionGroup name="task" tag="div" class="task-list-track">
+        <div
+          class="task-list"
+          :class="{ 'is-task-moving': taskMoveAnimation }"
+          v-loading="showTaskLoading"
+        >
+          <TransitionGroup
+            :key="'task-list-' + selectedDate"
+            name="task"
+            tag="div"
+            class="task-list-track"
+            :class="{ 'is-ready': taskListReady }"
+          >
             <article
               v-for="task in visibleTasks"
               :key="task.id"
@@ -684,7 +757,6 @@ onMounted(async () => {
                     </template>
                   </el-dropdown>
                   <p class="task-title">{{ task.title }}</p>
-                  <span v-if="isDueToday(task) && !isDone(task)" class="due-today">今日截止</span>
                   <span v-if="isOverdue(task)" class="overdue">已逾期</span>
                 </div>
                 <p v-if="task.description" class="task-desc">{{ task.description }}</p>
@@ -744,10 +816,16 @@ onMounted(async () => {
                   </button>
                 </el-tooltip>
               </div>
+
+              <span
+                v-if="isDueToday(task) && !isDone(task)"
+                class="task-due-watermark"
+                aria-hidden="true"
+              >今日截止</span>
             </article>
 
             <EmptyState
-              v-if="!visibleTasks.length"
+              v-if="!loadingTasks && !visibleTasks.length"
               key="empty"
               :title="taskKindFilter === 'all' ? '当日暂无任务' : `当日暂无${taskKindFilter === 0 ? '普通' : '项目'}任务`"
               hint="点击右上角的加号，安排这一天的第一件事。"
@@ -1018,7 +1096,6 @@ onMounted(async () => {
   background: transparent;
   color: #344054;
   cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .day-cell:hover {
@@ -1030,7 +1107,7 @@ onMounted(async () => {
 }
 
 .day-cell.is-today {
-  background: var(--wk-primary-soft);
+  background: transparent;
   color: #0b8b4f;
   font-weight: 600;
 }
@@ -1232,24 +1309,67 @@ onMounted(async () => {
 
 .task-list {
   flex: 1;
+  min-height: 220px;
   padding: 6px 22px 18px;
 }
 
 .task-list-track {
   position: relative;
+  opacity: 0;
+}
+
+.task-list-track.is-ready {
+  animation: task-list-fade-in 0.16s ease both;
+}
+
+@keyframes task-list-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .task-row {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
   margin-bottom: 6px;
+  overflow: hidden;
   border-radius: 8px;
   transition: background-color 0.18s ease, opacity 0.18s ease;
 }
 
-.task-move {
+.task-due-watermark {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  z-index: 0;
+  color: transparent;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  background: linear-gradient(
+    100deg,
+    rgba(181, 71, 8, 0.13) 0%,
+    rgba(181, 71, 8, 0.2) 58%,
+    rgba(181, 71, 8, 0.25) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  transform: translateY(-50%);
+}
+
+.task-list.is-task-moving .task-move {
   transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
@@ -1286,6 +1406,8 @@ onMounted(async () => {
 }
 
 .task-check {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1312,6 +1434,8 @@ onMounted(async () => {
 }
 
 .task-body {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
 }
@@ -1375,16 +1499,6 @@ onMounted(async () => {
   color: #667085;
   background: #f2f4f7;
   border-color: #e4e7ec;
-}
-
-.due-today {
-  padding: 0 6px;
-  color: #b54708;
-  font-size: 10.5px;
-  line-height: 18px;
-  background: #fffaeb;
-  border: 1px solid #fedf89;
-  border-radius: 4px;
 }
 
 .task-row.is-done .task-title {
@@ -1500,6 +1614,8 @@ onMounted(async () => {
 }
 
 .task-ops {
+  position: relative;
+  z-index: 2;
   display: flex;
   gap: 2px;
   opacity: 0;
@@ -1590,6 +1706,12 @@ onMounted(async () => {
 
   .task-list {
     padding: 2px 16px 14px;
+  }
+
+  .task-due-watermark {
+    right: 11px;
+    font-size: 27px;
+    letter-spacing: 0.06em;
   }
 
   .task-kind-tabs {

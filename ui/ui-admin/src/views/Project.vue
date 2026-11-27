@@ -716,7 +716,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', syncDetailDrawerSize)
               <div class="table-actions">
                 <template v-if="!project.archived">
                   <el-button v-if="hasBtnPermission('project:edit')" link type="primary" :icon="Edit" aria-label="编辑项目" @click="openProjectEdit(project)" />
-                  <el-button v-if="hasBtnPermission('project:archive')" link type="warning" aria-label="归档项目" @click="openArchiveDialog(project)">归档</el-button>
+                  <el-button v-if="hasBtnPermission('project:archive')" link type="warning" :icon="Box" aria-label="归档项目" @click="openArchiveDialog(project)" />
                   <el-button v-if="hasBtnPermission('project:delete')" link type="danger" :icon="Delete" aria-label="删除项目" @click="removeProject(project)" />
                 </template>
                 <el-button
