@@ -1,8 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { ArrowLeft, ArrowRight, Link as LinkIcon, Lock, Reading } from '@element-plus/icons-vue'
-import merinDocsIcon from '@/assets/subscription/merindocs.png'
-import rssIcon from '@/assets/subscription/rss.png'
+import { sourceBrand } from '@/utils/subscriptionBrand'
 
 const props = defineProps({
   item: { type: Object, default: null },
@@ -13,6 +12,7 @@ const emit = defineEmits(['navigate'])
 
 const bodyRef = ref(null)
 const activeToc = ref('')
+const activeBrand = computed(() => sourceBrand(props.sourceType))
 
 const toc = computed(() => {
   const raw = Array.isArray(props.item?.toc) ? props.item.toc : []
@@ -24,15 +24,13 @@ const toc = computed(() => {
     }))
     .filter((entry) => entry.name && entry.level > 1)
 })
-const isMerin = computed(() => Number(props.sourceType) === 2)
 const canReadExternal = computed(() => Boolean(props.item?.externalUrl))
 
 const typeLabel = computed(() => {
   if (!props.item) return ''
   const kind = props.item.kind
   if (kind === 'pdf') return 'PDF'
-  if (Number(props.sourceType) === 2) return 'MerinDocs'
-  return 'RSS'
+  return activeBrand.value.label
 })
 
 const formatTime = (value) => {
@@ -73,8 +71,8 @@ watch(
   <div v-if="item" class="reader">
     <div class="reader-head">
       <div class="reader-kicker">
-        <img class="reader-source-icon" :src="isMerin ? merinDocsIcon : rssIcon" alt="" />
-        <span class="reader-type" :class="{ merin: isMerin }">{{ typeLabel }}</span>
+        <img class="reader-source-icon" :src="activeBrand.icon" alt="" />
+        <span class="reader-type" :class="`tone-${activeBrand.tone}`">{{ typeLabel }}</span>
         <span v-if="item.category" class="reader-category">{{ item.category }}</span>
         <span v-if="item.hasUpdate" class="reader-update">有更新</span>
       </div>
@@ -199,9 +197,14 @@ watch(
   font-weight: 500;
 }
 
-.reader-type.merin {
+.reader-type.tone-merin {
   background: #eef4ff;
   color: #1d4ed8;
+}
+
+.reader-type.tone-wordpress {
+  background: #eef2f6;
+  color: #374151;
 }
 
 .reader-category {

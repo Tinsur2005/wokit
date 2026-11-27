@@ -8,6 +8,7 @@ import {
   Delete,
   Document,
   FolderOpened,
+  Grid,
   Plus,
   Refresh,
   Search
@@ -15,6 +16,7 @@ import {
 import subscriptionApi from '@/api/subscription'
 import merinDocsIcon from '@/assets/subscription/merindocs.png'
 import rssIcon from '@/assets/subscription/rss.png'
+import { SOURCE_WORDPRESS, sourceBrand } from '@/utils/subscriptionBrand'
 import SubscriptionAddDialog from '@/components/subscription/SubscriptionAddDialog.vue'
 import SubscriptionReader from '@/components/subscription/SubscriptionReader.vue'
 import SubscriptionSourceRail from '@/components/subscription/SubscriptionSourceRail.vue'
@@ -51,6 +53,7 @@ const canAdd = computed(() => hasBtnPermission('subscription:add'))
 const canRefresh = computed(() => hasBtnPermission('subscription:refresh'))
 const canDelete = computed(() => hasBtnPermission('subscription:delete'))
 const activeSource = computed(() => sources.value.find((item) => Number(item.id) === Number(activeId.value)) || null)
+const activeBrand = computed(() => sourceBrand(activeSource.value?.type))
 const isMerin = computed(() => Number(activeSource.value?.type) === 2)
 const hasMultiple = computed(() => sources.value.length > 1)
 const showSearchResults = computed(() => Boolean(searchQuery.value) && isMerin.value)
@@ -406,7 +409,7 @@ onMounted(async () => {
     <div class="wk-page-head">
       <div>
         <h1 class="wk-page-title">订阅</h1>
-        <p class="wk-page-desc">把 MerinDocs 文档站和 RSS 信息流收进工作台，更新会在这里出现。</p>
+        <p class="wk-page-desc">把 MerinDocs 文档站、RSS 信息流和 WordPress 站点收进工作台，更新会在这里出现。</p>
       </div>
       <div class="wk-page-actions">
         <el-button v-if="canAdd" type="primary" :icon="Plus" @click="openAdd(2)">添加订阅</el-button>
@@ -422,10 +425,11 @@ onMounted(async () => {
       </span>
       <h2>让信息主动来到工作台</h2>
       <p class="empty-desc">
-        订阅自己的 MerinDocs 文档站，或者接入任意 RSS / Atom 地址。新增文档、文章更新会集中展示，不用来回切换站点。
+        订阅自己的 MerinDocs 文档站，接入任意 RSS / Atom 地址，或者添加 WordPress 站点。新增文档、文章更新会集中展示，不用来回切换站点。
       </p>
       <div v-if="canAdd" class="empty-options">
         <button type="button" class="empty-option is-merin" @click="openAdd(2)">
+          <span class="option-recommend">推荐</span>
           <span class="option-icon"><img :src="merinDocsIcon" alt="" class="option-icon-img" /></span>
           <span class="option-main">
             <strong>MerinDocs</strong>
@@ -438,6 +442,14 @@ onMounted(async () => {
           <span class="option-main">
             <strong>RSS / Atom</strong>
             <small>博客、资讯站和任意标准 Feed</small>
+          </span>
+          <el-icon class="option-arrow"><ArrowRight /></el-icon>
+        </button>
+        <button type="button" class="empty-option empty-more" @click="openAdd(SOURCE_WORDPRESS)">
+          <span class="option-icon more"><el-icon :size="18"><Grid /></el-icon></span>
+          <span class="option-main">
+            <strong>更多订阅源</strong>
+            <small>WordPress 等站点型内容，后续还会继续增加</small>
           </span>
           <el-icon class="option-arrow"><ArrowRight /></el-icon>
         </button>
@@ -465,13 +477,13 @@ onMounted(async () => {
       <main v-if="activeSource" class="subscription-content wk-card">
         <header class="source-banner">
           <div class="source-banner-main">
-            <span class="banner-icon" :class="{ merin: isMerin }">
-              <img :src="isMerin ? merinDocsIcon : rssIcon" alt="" class="banner-icon-img" />
+            <span class="banner-icon" :class="`tone-${activeBrand.tone}`">
+              <img :src="activeBrand.icon" alt="" class="banner-icon-img" />
             </span>
             <div class="banner-info">
               <div class="banner-title-row">
                 <h2>{{ activeSource.name }}</h2>
-                <span class="banner-type">{{ isMerin ? 'MerinDocs' : 'RSS' }}</span>
+                <span class="banner-type">{{ activeBrand.label }}</span>
                 <span class="banner-status" :class="`status-${activeSource.syncStatus || 0}`">
                   <i></i>{{ statusText(activeSource) }}
                 </span>
@@ -778,6 +790,7 @@ onMounted(async () => {
 }
 
 .empty-option {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -798,8 +811,38 @@ onMounted(async () => {
 }
 
 .empty-option.is-merin {
-  border-color: #dbe7ff;
-  background: #f7faff;
+  background: #fff;
+}
+
+.empty-more {
+  grid-column: 1 / -1;
+  padding: 11px 16px;
+  border-style: dashed;
+  background: #fbfcfd;
+}
+
+.empty-more:hover {
+  border-style: solid;
+  background: #fff;
+}
+
+.option-recommend {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 10px;
+  border-radius: 0 11px 0 9px;
+  background: linear-gradient(135deg, #f3f8ff 0%, #e4efff 100%);
+  color: #2563eb;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: 0.04em;
+  box-shadow: -1px 1px 6px rgba(37, 99, 235, 0.06);
 }
 
 .option-icon {
@@ -827,6 +870,13 @@ onMounted(async () => {
 .option-icon.rss {
   border-color: #ffe4d3;
   background: #fff9f4;
+}
+
+.option-icon.more {
+  color: #64748b;
+  border-color: #e3e8ef;
+  background: #f8fafc;
+  box-shadow: none;
 }
 
 .option-main {
@@ -930,10 +980,16 @@ onMounted(async () => {
   object-fit: contain;
 }
 
-.banner-icon.merin {
+.banner-icon.tone-merin {
   border-color: #dce8ff;
   background: #f8fbff;
   box-shadow: 0 3px 10px rgba(37, 99, 235, 0.09);
+}
+
+.banner-icon.tone-wordpress {
+  border-color: #e1e5ea;
+  background: #f8f9fa;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
 }
 
 .banner-info {

@@ -2,10 +2,12 @@ package cn.tinsur.wokit.service.subscription;
 
 import cn.tinsur.wokit.exception.ServiceException;
 import cn.tinsur.wokit.pojo.vo.SubscriptionPreviewVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.Date;
 
 /**
@@ -13,11 +15,13 @@ import java.util.Date;
  *
  * @author Tinsur
  */
+@Slf4j
 @Component
 public class SubscriptionDetector {
 
     public static final int TYPE_RSS = 1;
     public static final int TYPE_MERINDOCS = 2;
+    public static final int TYPE_WORDPRESS = 3;
 
     @Autowired
     private MerinDocsGateway merinDocsGateway;
@@ -29,9 +33,40 @@ public class SubscriptionDetector {
     private SubscriptionUrlGuard urlGuard;
 
     public SubscriptionPreviewVO detect(String rawUrl, Integer expectedType) {
+        try {
+            return doDetect(rawUrl, expectedType);
+        } catch (ServiceException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("订阅检测异常", e);
+            throw new ServiceException("订阅检测失败，请检查订阅地址或站点是否可以访问");
+        }
+    }
+
+    private SubscriptionPreviewVO doDetect(String rawUrl, Integer expectedType) {
         String url = rawUrl == null ? "" : rawUrl.trim();
         if (url.isBlank()) {
             throw new ServiceException("请填写订阅地址");
+        }
+        if (expectedType != null
+                && expectedType != TYPE_RSS
+                && expectedType != TYPE_MERINDOCS
+                && expectedType != TYPE_WORDPRESS) {
+            throw new ServiceException("不支持的订阅类型");
+        }
+
+        if (expectedType == TYPE_WORDPRESS) {
+            String feedUrl = wordpressFeedUrl(url);
+            try {
+                RssFetchResult result = rssGateway.fetch(feedUrl, null, null);
+                if (result.feed() == null) {
+                    throw new ServiceException("RSS 内容为空");
+                }
+                return toPreview(result.feed(), feedUrl, TYPE_WORDPRESS, "WordPress");
+            } catch (ServiceException e) {
+                throw new ServiceException("WordPress 订阅不可用，请先到 WordPress 后台开启 RSS 订阅开关，"
+                        + "或检查站点是否可以正常访问");
+            }
         }
 
         ServiceException merinError = null;
@@ -53,7 +88,7 @@ public class SubscriptionDetector {
                 if (result.fetchResult().feed() == null) {
                     throw new ServiceException("RSS 内容为空");
                 }
-                return toPreview(result.fetchResult().feed(), result.url());
+                return toPreview(result.fetchResult().feed(), result.url(), TYPE_RSS, "RSS");
             } catch (ServiceException e) {
                 if (expectedType != null && expectedType == TYPE_RSS) {
                     throw e;
@@ -78,6 +113,30 @@ public class SubscriptionDetector {
     private record RssPreview(RssFetchResult fetchResult, String url) {
     }
 
+    /**
+     * WordPress 默认订阅地址为站点根地址 + /feed；用户直接填写 Feed 地址时保持原路径。
+     */
+    private String wordpressFeedUrl(String rawUrl) {
+        URI normalized = urlGuard.normalize(rawUrl);
+        String query = normalized.getQuery();
+        if (query != null && query.toLowerCase().contains("feed=")) {
+            return normalized.toString();
+        }
+        String path = normalized.getPath() == null ? "" : normalized.getPath();
+        path = path.replaceAll("/+$", "");
+        if (path.isBlank()) {
+            path = "/feed";
+        } else if (!path.toLowerCase().matches(".*/feed(?:/.*)?")) {
+            path = path + "/feed";
+        }
+        try {
+            return new URI(normalized.getScheme(), null, normalized.getHost(), normalized.getPort(),
+                    path, null, null).toString();
+        } catch (URISyntaxException e) {
+            throw new ServiceException("WordPress 订阅地址格式不正确");
+        }
+    }
+
     private SubscriptionPreviewVO toPreview(MerinDocsManifest manifest) {
         SubscriptionPreviewVO preview = new SubscriptionPreviewVO();
         preview.setType(TYPE_MERINDOCS);
@@ -96,10 +155,10 @@ public class SubscriptionDetector {
         return preview;
     }
 
-    private SubscriptionPreviewVO toPreview(RssFeed feed, String feedUrl) {
+    private SubscriptionPreviewVO toPreview(RssFeed feed, String feedUrl, int type, String typeName) {
         SubscriptionPreviewVO preview = new SubscriptionPreviewVO();
-        preview.setType(TYPE_RSS);
-        preview.setTypeName("RSS");
+        preview.setType(type);
+        preview.setTypeName(typeName);
         preview.setUrl(feedUrl);
         preview.setSiteUrl(feed.siteUrl());
         preview.setDescription(feed.description());

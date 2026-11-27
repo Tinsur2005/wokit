@@ -333,7 +333,7 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
     public Object search(Long id, Long userId, String keyword) {
         SubscriptionSource source = requireSource(id, userId);
         if (source.getSourceType() == null || source.getSourceType() != SubscriptionDetector.TYPE_MERINDOCS) {
-            throw new ServiceException("RSS 订阅请直接筛选条目列表");
+            throw new ServiceException("RSS / WordPress 订阅请直接筛选条目列表");
         }
         if (keyword == null || keyword.trim().isBlank()) {
             return new ArrayList<>();
@@ -355,8 +355,7 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
         SubscriptionSourceVO vo = new SubscriptionSourceVO();
         vo.setId(source.getId());
         vo.setType(source.getSourceType());
-        vo.setTypeName(source.getSourceType() != null && source.getSourceType() == SubscriptionDetector.TYPE_MERINDOCS
-                ? "MerinDocs" : "RSS");
+        vo.setTypeName(sourceTypeName(source.getSourceType()));
         vo.setName(source.getName());
         vo.setUrl(source.getUrl());
         vo.setIconUrl(source.getIconUrl());
@@ -491,6 +490,12 @@ public class SubscriptionServiceImpl implements ISubscriptionService {
         if (status == null || status == 0) return "未同步";
         if (status == 1) return "同步成功";
         return "同步失败";
+    }
+
+    private String sourceTypeName(Integer type) {
+        if (type != null && type == SubscriptionDetector.TYPE_MERINDOCS) return "MerinDocs";
+        if (type != null && type == SubscriptionDetector.TYPE_WORDPRESS) return "WordPress";
+        return "RSS";
     }
 
     private JsonNode readJson(String json) {

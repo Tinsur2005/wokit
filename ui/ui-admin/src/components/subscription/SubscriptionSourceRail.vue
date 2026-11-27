@@ -1,8 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { Reading } from '@element-plus/icons-vue'
-import merinDocsIcon from '@/assets/subscription/merindocs.png'
-import rssIcon from '@/assets/subscription/rss.png'
+import { sourceBrand } from '@/utils/subscriptionBrand'
 
 const props = defineProps({
   sources: { type: Array, default: () => [] },
@@ -16,8 +15,7 @@ const orderedSources = computed(() =>
   )
 )
 
-const iconOf = (source) => (Number(source.type) === 2 ? merinDocsIcon : rssIcon)
-const toneOf = (source) => (Number(source.type) === 2 ? 'merin' : 'rss')
+const brandOf = (source) => sourceBrand(source?.type)
 </script>
 
 <template>
@@ -38,13 +36,13 @@ const toneOf = (source) => (Number(source.type) === 2 ? 'merin' : 'rss')
         :class="{ 'is-active': Number(activeId) === Number(source.id) }"
         @click="emit('select', source)"
       >
-        <span class="source-icon" :class="`tone-${toneOf(source)}`">
-          <img :src="iconOf(source)" alt="" class="source-icon-img" />
+        <span class="source-icon" :class="`tone-${brandOf(source).tone}`">
+          <img :src="brandOf(source).icon" alt="" class="source-icon-img" />
         </span>
         <span class="source-main">
           <span class="source-name">{{ source.name }}</span>
           <span class="source-foot">
-            <span class="source-type">{{ Number(source.type) === 2 ? 'MerinDocs' : 'RSS' }}</span>
+            <span class="source-type">{{ brandOf(source).label }}</span>
             <span v-if="Number(source.unreadCount || 0) > 0" class="source-unread">
               {{ source.unreadCount }}
             </span>
@@ -159,6 +157,11 @@ const toneOf = (source) => (Number(source.type) === 2 ? 'merin' : 'rss')
 .source-icon.tone-merin {
   border-color: #dce8ff;
   background: #f8fbff;
+}
+
+.source-icon.tone-wordpress {
+  border-color: #e1e5ea;
+  background: #f8f9fa;
 }
 
 .source-main {

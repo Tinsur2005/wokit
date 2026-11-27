@@ -1,5 +1,6 @@
 package cn.tinsur.wokit.pojo.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 
 /**
@@ -13,7 +14,8 @@ public class SubscriptionDetectDTO {
     private String url;
 
     /**
-     * 可选的预期类型：1 RSS，2 MerinDocs；为空时自动探测
+     * 可选的预期类型：1 RSS，2 MerinDocs，3 WordPress；为空时自动探测
      */
+    @JsonAlias("sourceType")
     private Integer type;
 }

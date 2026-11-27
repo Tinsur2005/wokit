@@ -1,5 +1,6 @@
 package cn.tinsur.wokit.pojo.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 
 /**
@@ -11,8 +12,9 @@ import lombok.Data;
 public class SubscriptionCreateDTO {
 
     /**
-     * 1 RSS，2 MerinDocs
+     * 1 RSS，2 MerinDocs，3 WordPress
      */
+    @JsonAlias("sourceType")
     private Integer type;
 
     private String url;
